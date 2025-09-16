@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Plankton Detection — Dashboard</title>
+  <style>
+    :root{
+      --bg:#f6f8fb;
+      --card:#ffffff;
+      --muted:#6b7280;
+      --accent:#2563eb;
+      --success:#16a34a;
+      --glass: rgba(255,255,255,0.7);
+      --shadow: 0 6px 18px rgba(16,24,40,0.08);
+      --maxWidth:1200px;
+      --gap:18px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#eef2ff 0%, #f6f8fb 100%);color:#0f172a}
+    .wrap{max-width:var(--maxWidth);margin:28px auto;padding:20px;display:grid;grid-template-columns: 480px 1fr;gap:var(--gap);}
+    .header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+    .title{font-size:20px;font-weight:600}
+    .subtitle{font-size:13px;color:var(--muted)}
+    .card{background:var(--card);border-radius:12px;box-shadow:var(--shadow);padding:14px}
+    /* left column */
+    .viewer{display:flex;flex-direction:column;gap:12px}
+    .image-box{height:360px;border-radius:8px;overflow:hidden;border:1px solid #e6eefb;background:#fafcfe;display:flex;align-items:center;justify-content:center}
+    .image-box img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+    .controls{display:flex;gap:8px;flex-wrap:wrap}
+    .btn{background:var(--accent);color:white;border:none;padding:10px 12px;border-radius:8px;cursor:pointer;font-weight:600;box-shadow:0 3px 8px rgba(37,99,235,0.18)}
+    .btn.secondary{background:white;color:var(--accent);border:1px solid #dbeafe;box-shadow:none}
+    .small{padding:8px 10px;font-size:13px}
+    /* right column */
+    .panel{display:flex;flex-direction:column;gap:12px}
+    .stats{display:flex;gap:12px;flex-wrap:wrap}
+    .stat{flex:1 1 140px;background:linear-gradient(180deg,#fff 0%, #fbfdff 100%);padding:12px;border-radius:10px;min-width:140px}
+    .stat .count{font-size:26px;font-weight:700;color:#0b6bd3}
+    .stat .label{color:var(--muted);font-size:13px;margin-top:6px}
+    .list{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+    .species-card{display:flex;gap:10px;align-items:center;padding:10px;border-radius:8px;background:var(--glass);border:1px solid rgba(15,23,42,0.04)}
+    .chip{background:#f1f8ff;color:#0b6bd3;padding:6px 10px;border-radius:999px;font-weight:600;font-size:13px}
+    .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;overflow:auto;max-height:340px;padding:6px}
+    .thumb{background:white;border-radius:8px;border:1px solid #eef2ff;padding:6px;display:flex;flex-direction:column;gap:6px;align-items:center}
+    .thumb img{width:100%;height:70px;object-fit:cover;border-radius:6px}
+    .meta{font-size:12px;color:var(--muted);text-align:center}
+    /* logs & actions */
+    .bottom-row{grid-column:1/-1;display:flex;gap:12px;margin-top:10px}
+    .log{flex:1;background:var(--card);border-radius:10px;padding:12px;min-height:84px;max-height:160px;overflow:auto;border:1px solid #f0f6ff}
+    pre{margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:transparent}
+    .legend{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .legend .item{display:flex;gap:8px;align-items:center;font-size:13px}
+    .sw{width:16px;height:12px;border-radius:4px}
+    @media (max-width:980px){.wrap{grid-template-columns:1fr;padding:12px}.image-box{height:260px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header card">
+      <div>
+        <div class="title">Plankton Detection System</div>
+        <div class="subtitle">Embedded intelligent microscopy — ID & counting of microscopic marine organisms</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px">
+        <div class="legend">
+          <div class="item"><span class="sw" style="background:#D0E7FF"></span> Imaging / preprocess</div>
+          <div class="item"><span class="sw" style="background:#FFE0B3"></span> Classification</div>
+          <div class="item"><span class="sw" style="background:#D0FFD6"></span> Counting</div>
+          <div class="item"><span class="sw" style="background:#FFF9B3"></span> Exemplar queue</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LEFT -->
+    <div class="viewer">
+      <div class="card image-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <strong>Microscope Image</strong>
+          <span style="color:var(--muted);font-size:13px" id="metaInfo">Sample: S-001 • 2025-09-16 • Depth: 5m</span>
+        </div>
+        <div class="image-box" id="imageBox">
+          <!-- sample image -->
+          <img id="mainImage" alt="microscope sample" src="/mnt/data/Screenshot 2025-09-16 120420.png">
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <strong>Controls</strong>
+          <div style="color:var(--muted);font-size:13px">Edge device UI</div>
+        </div>
+        <div class="controls">
+          <button class="btn small" id="btnDetect">Run Detection</button>
+          <button class="btn small secondary" id="btnExportCSV">Export CSV</button>
+          <button class="btn small secondary" id="btnExportJSON">Export JSON</button>
+          <button class="btn small secondary" id="btnClear">Clear Results</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div class="panel">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <div><strong>Summary</strong><div style="color:var(--muted);font-size:13px">Species counts & confidence</div></div>
+          <div style="text-align:right">
+            <div style="font-size:12px;color:var(--muted)">Total organisms</div>
+            <div style="font-size:22px;font-weight:800;color:var(--success)" id="totalCount">0</div>
+          </div>
+        </div>
+
+        <div class="stats" id="summaryStats">
+          <!-- stat cards inserted by JS -->
+        </div>
+      </div>
+
+      <div class="card" style="flex:1;display:flex;flex-direction:column">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <strong>Species & Counts</strong>
+          <div style="font-size:13px;color:var(--muted)">Detected classes</div>
+        </div>
+
+        <div class="list" id="speciesList">
+          <!-- species entries -->
+        </div>
+      </div>
+
+      <div class="card" style="overflow:hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <strong>Instance Gallery</strong>
+          <div style="color:var(--muted);font-size:13px">Cropped detected organisms</div>
+        </div>
+        <div class="gallery" id="gallery">
+          <!-- thumbs -->
+        </div>
+      </div>
+    </div>
+
+    <!-- bottom full width -->
+    <div class="bottom-row">
+      <div class="log card" id="logbox"><pre id="log">System ready — load an image and press “Run Detection”.</pre></div>
+      <div class="card" style="width:280px">
+        <strong>Actions</strong>
+        <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">
+          <button class="btn" id="btnUpload">Upload Exemplars</button>
+          <button class="btn secondary" id="btnSettings">Device Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  /***********************
+   * Replace this section with real detection output from your embedded AI
+   * Expected format (mockDetections): array of detections:
+   *  { id, className, confidence, bbox: [x,y,w,h], cropDataUrl }
+   *************************/
+  const sampleImage = document.getElementById('mainImage').src;
+  const mockDetections = [
+    {id:1, className:'Diatom A', confidence:0.94, bbox:[120,80,120,60]},
+    {id:2, className:'Diatom A', confidence:0.92, bbox:[260,160,98,70]},
+    {id:3, className:'Copepod sp.', confidence:0.93, bbox:[400,120,130,100]},
+    {id:4, className:'Unknown', confidence:0.54, bbox:[520,210,110,80]}
+  ];
+
+  // UI references
+  const gallery = document.getElementById('gallery');
+  const speciesList = document.getElementById('speciesList');
+  const summaryStats = document.getElementById('summaryStats');
+  const totalCountEl = document.getElementById('totalCount');
+  const log = document.getElementById('log');
+
+  // Utility: build a data URL for cropped preview (simple visual mock: we use main image and CSS crop)
+  function makeCropPreview(bbox){
+    // In real system, you should have a server-generated crop or use canvas to crop image.
+    // Here we create a canvas and draw the cropped region from the main image (if allowed by CORS).
+    const img = new Image();
+    img.src = sampleImage;
+    const [sx,sy,w,h] = bbox;
+    const canvas = document.createElement('canvas');
+    canvas.width = 200; canvas.height = 120;
+    const ctx = canvas.getContext('2d');
+    return new Promise((res)=>{
+      img.onload = ()=> {
+        // scale crop to canvas
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        try{
+          ctx.drawImage(img, sx, sy, w, h, 0,0, canvas.width, canvas.height);
+        }catch(e){
+          // on cross-origin failure, draw placeholder
+          ctx.fillStyle = '#e6eefb';
+          ctx.fillRect(0,0,canvas.width,canvas.height);
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText('preview',10,20);
+        }
+        res(canvas.toDataURL('image/jpeg',0.8));
+      }
+      img.onerror = ()=> res('');
+    });
+  }
+
+  // Main render function: given detection array
+  async function renderDetections(detections){
+    gallery.innerHTML=''; speciesList.innerHTML=''; summaryStats.innerHTML=''; totalCountEl.textContent = '0';
+    log.textContent = 'Processing detections...';
+
+    // Aggregate counts by className
+    const counts = {};
+    const speciesMap = {};
+    for(const d of detections){
+      counts[d.className] = (counts[d.className]||0) + 1;
+      speciesMap[d.className] = speciesMap[d.className] || [];
+      speciesMap[d.className].push(d);
+    }
+
+    // Summary cards
+    const total = detections.length;
+    totalCountEl.textContent = total;
+
+    // show top 4 stats (most abundant)
+    const sorted = Object.entries(counts).sort((a,b)=>b[1]-a[1]);
+    for(const [name,count] of sorted){
+      const card = document.createElement('div');
+      card.className='stat card';
+      card.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center">
+                          <div style="font-size:14px;font-weight:700">${name}</div>
+                          <div class="count">${count}</div>
+                        </div>
+                        <div class="label">instances</div>`;
+      summaryStats.appendChild(card);
+    }
+
+    // species list with small chips and highest confidence
+    for(const [name, arr] of Object.entries(speciesMap)){
+      const best = arr.reduce((a,b)=>a.confidence>b.confidence?a:b);
+      const entry = document.createElement('div');
+      entry.className='species-card';
+      entry.innerHTML = `<div style="display:flex;flex-direction:column">
+                          <div style="font-weight:700">${name}</div>
+                          <div style="font-size:12px;color:var(--muted)">${arr.length} instance(s)</div>
+                        </div>
+                        <div style="margin-left:auto;text-align:right">
+                          <div class="chip">${(best.confidence*100).toFixed(0)}%</div>
+                          <div style="font-size:11px;color:var(--muted);margin-top:6px">top confidence</div>
+                        </div>`;
+      speciesList.appendChild(entry);
+    }
+
+    // Gallery: create crop preview images (async)
+    for(const d of detections){
+      const src = await makeCropPreview(d.bbox);
+      const t = document.createElement('div');
+      t.className='thumb';
+      t.innerHTML = `<img src="${src}" alt="${d.className}">
+                     <div style="font-weight:700">${d.className}</div>
+                     <div class="meta">conf ${(d.confidence*100).toFixed(1)}%</div>`;
+      gallery.appendChild(t);
+    }
+
+    log.textContent = `Detection complete — ${total} organisms found across ${Object.keys(counts).length} classes.`;
+  }
+
+  // Hook buttons (in real system, call API for detection)
+  document.getElementById('btnDetect').addEventListener('click', ()=> {
+    renderDetections(mockDetections);
+  });
+  document.getElementById('btnClear').addEventListener('click', ()=> {
+    gallery.innerHTML=''; speciesList.innerHTML=''; summaryStats.innerHTML=''; totalCountEl.textContent='0'; log.textContent='Cleared results.';
+  });
+
+  // Export CSV / JSON
+  function exportCSV(dets){
+    const rows = [];
+    rows.push(['id','class','confidence','bbox_x','bbox_y','bbox_w','bbox_h']);
+    dets.forEach(d=> rows.push([d.id, d.className, d.confidence.toFixed(3), ...d.bbox]));
+    return rows.map(r=> r.map(v=> `"${v}"`).join(',')).join('\n');
+  }
+  document.getElementById('btnExportCSV').addEventListener('click', ()=>{
+    const csv = exportCSV(mockDetections);
+    const blob = new Blob([csv], {type:'text/csv'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'plankton_results.csv';
+    a.click();
+    log.textContent = 'CSV exported.';
+  });
+  document.getElementById('btnExportJSON').addEventListener('click', ()=>{
+    const blob = new Blob([JSON.stringify(mockDetections, null, 2)], {type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'plankton_results.json';
+    a.click();
+    log.textContent = 'JSON exported.';
+  });
+
+  // Upload exemplars stub
+  document.getElementById('btnUpload').addEventListener('click', ()=>{
+    log.textContent = 'Smart upload: sent 3 exemplar(s) (mock).';
+    alert('Smart upload mock — replace with API call to server to push exemplars for expert validation.');
+  });
+
+  // Auto-run a preview (optional)
+  // renderDetections(mockDetections);
+</script>
+</body>
+</html>
